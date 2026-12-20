@@ -63,10 +63,10 @@ class Downloader:
             response = subprocess.run(
                 [curl, '-q', '-4', '--http1.1', '--noproxy', '*', '--proto', '=https',
                  '--silent', '--show-error',
-                 '--connect-timeout', '10', '--max-time', str(timeout),
-                 '--retry', '2', '--retry-max-time', '45',
+                 '--connect-timeout', '15', '--max-time', str(timeout),
+                 '--retry', '3', '--retry-delay', '2', '--retry-all-errors', '--retry-max-time', '60',
                  '--config', '-', '--write-out', '\n%{http_code}'],
-                input=config.encode(), capture_output=True, timeout=timeout * 3 + 15,
+                input=config.encode(), capture_output=True, timeout=timeout * 3 + 30,
             )
         except (FileNotFoundError, subprocess.TimeoutExpired):
             raise RuntimeError(f'Could not complete a direct request to {host}.') from None

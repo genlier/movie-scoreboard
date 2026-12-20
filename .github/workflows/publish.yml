@@ -45,7 +45,15 @@ jobs:
             has_live_snapshot=true
           fi
 
-          if [[ "$has_live_snapshot" == true ]] && (
+          has_repo_snapshot=false
+          if python -c 'import json, sys; d=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(not bool(d.get("generated_at") and d.get("entries")))' site/data.json; then
+            has_repo_snapshot=true
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == push && "$has_repo_snapshot" == true && -n "$BEFORE_SHA" ]] \
+            && ! git diff --quiet "$BEFORE_SHA" "$GITHUB_SHA" -- site/data.json; then
+            echo 'Using newly committed site/data.json snapshot without re-fetching APIs.'
+          elif [[ "$has_live_snapshot" == true ]] && (
             ( [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE_SHA" ]] \
               && git diff --quiet "$BEFORE_SHA" "$GITHUB_SHA" -- update.py site/data.json requirements.txt ) \
             || [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${{ inputs.refresh_data }}" == "false" ]]
@@ -56,6 +64,8 @@ jobs:
             python -m pip install --requirement requirements.txt
             if [[ "$has_live_snapshot" == true ]]; then
               PREVIOUS_SNAPSHOT="$snapshot" python update.py
+            elif [[ "$has_repo_snapshot" == true ]]; then
+              PREVIOUS_SNAPSHOT="site/data.json" python update.py
             else
               python update.py
             fi
