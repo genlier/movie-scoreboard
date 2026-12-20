@@ -49,7 +49,7 @@ class Downloader:
     def __init__(self):
         self.last_request = {}
 
-    def get(self, endpoint, params=None, delay=0.5, *, headers=None, user_agent=BOT_UA, timeout=22):
+    def get(self, endpoint, params=None, delay=0.5, *, headers=None, user_agent=BOT_UA, timeout=22, allow_status=()):
         host = urlsplit(endpoint).hostname
         time.sleep(max(0, self.last_request.get(host, 0) + delay - time.monotonic()))
         self.last_request[host] = time.monotonic()
@@ -62,7 +62,7 @@ class Downloader:
         try:
             response = subprocess.run(
                 [curl, '-q', '-4', '--http1.1', '--noproxy', '*', '--proto', '=https',
-                 '--silent', '--show-error', '--fail',
+                 '--silent', '--show-error',
                  '--connect-timeout', '10', '--max-time', str(timeout),
                  '--retry', '2', '--retry-max-time', '45',
                  '--config', '-', '--write-out', '\n%{http_code}'],
@@ -71,11 +71,12 @@ class Downloader:
         except (FileNotFoundError, subprocess.TimeoutExpired):
             raise RuntimeError(f'Could not complete a direct request to {host}.') from None
         body, _, status = response.stdout.rpartition(b'\n')
-        if response.returncode or status != b'200':
+        status_str = status.decode(errors='replace') or '000'
+        if response.returncode or (status_str != '200' and status_str not in allow_status):
             detail = response.stderr.decode(errors='replace').strip().splitlines()
             reason = f' ({detail[-1]})' if detail else ''
             raise RuntimeError(
-                f'{host} returned HTTP {status.decode(errors="replace") or "000"} '
+                f'{host} returned HTTP {status_str} '
                 f'(curl exit {response.returncode}){reason}.'
             )
         return body
@@ -353,8 +354,32 @@ def load_previous_snapshot(path_value):
     return previous
 
 
+def omdb_query(client, key, params):
+    raw = client.get(OMDB, {'apikey': key, **params}, delay=0.25, allow_status=('401', '403'))
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        raise RuntimeError(f'OMDb returned non-JSON response: {raw[:160].decode(errors="replace")}') from None
+
+
+def verify_omdb_key(client, key):
+    probe = omdb_query(client, key, {'i': 'tt0111161'})
+    if probe.get('Response') == 'True' and probe.get('imdbID') == 'tt0111161':
+        return
+    error_msg = str(probe.get('Error') or 'Unknown OMDb error').strip()
+    lower = error_msg.casefold()
+    if 'limit' in lower or 'quota' in lower:
+        raise RuntimeError(f'OMDb daily quota exhausted ({error_msg}). Try again tomorrow.')
+    raise RuntimeError(
+        f'OMDb API key verification failed ({error_msg}). '
+        f'Check that you clicked the activation link in the OMDb email and stored only the key value in OMDB_API_KEY.'
+    )
+
+
 def update(key, previous_snapshot_path=''):
     client = Downloader()
+    verify_omdb_key(client, key)
+    print('OMDb API key verified.', flush=True)
     previous = load_previous_snapshot(previous_snapshot_path)
     if previous:
         print(f'Loaded {len(previous)} previously published films for incremental preservation.', flush=True)
@@ -399,7 +424,7 @@ def update(key, previous_snapshot_path=''):
         imdb_id = mapping[row['douban_id']]
         try:
             omdb_calls += 1
-            details = json.loads(client.get(OMDB, {'apikey': key, 'i': imdb_id}, delay=0.25))
+            details = omdb_query(client, key, {'i': imdb_id})
             entry = combine(row, imdb_id, details)
             if entry:
                 entries_by_douban[row['douban_id']] = entry
@@ -444,7 +469,7 @@ def update(key, previous_snapshot_path=''):
                 params['y'] = row['year']
             try:
                 omdb_calls += 1
-                details = json.loads(client.get(OMDB, params, delay=0.25))
+                details = omdb_query(client, key, params)
                 entry = combine(row, None, details)
                 if entry:
                     entries_by_douban[row['douban_id']] = entry
