@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="比较豆瓣与 IMDb 的电影评分，按个人权重、片名和上映日期筛选。">
+  <title>双站电影榜</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="ranking.js" type="module"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="frame hero-inner">
+      <div>
+        <p class="sources">豆瓣 <span>×</span> IMDb</p>
+        <h1>双站电影榜</h1>
+      </div>
+      <div class="stamp">
+        <span class="label">数据更新</span>
+        <time id="updated">正在加载</time>
+        <small>北京时间 · 每周一更新</small>
+      </div>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="controls" aria-label="排名设置">
+      <div class="weight">
+        <label for="weight-mode">加权方式</label>
+        <select id="weight-mode">
+          <option value="custom">自定义两站权重</option>
+          <option value="votes">按评分人数加权</option>
+        </select>
+        <div id="custom-weight">
+          <div class="control-heading">
+            <label for="weight">评分权重</label>
+            <button id="reset" type="button">均分</button>
+          </div>
+          <div class="weight-ends">
+            <span>豆瓣 <strong id="douban-weight">50%</strong></span>
+            <span>IMDb <strong id="imdb-weight">50%</strong></span>
+          </div>
+          <input id="weight" type="range" min="0" max="100" value="50" step="1" aria-describedby="douban-weight imdb-weight">
+        </div>
+        <p id="vote-description" class="vote-description" hidden>每部电影按两站的评分人数比例计算综合分。</p>
+      </div>
+      <div class="filters">
+        <div class="search-field">
+          <label for="query">片名搜索</label>
+          <input id="query" type="search" placeholder="输入中文、日文或英文片名" autocomplete="off">
+        </div>
+        <div><label for="year">上映年份</label><select id="year"><option value="">全部年份</option></select></div>
+        <div><label for="order">排序</label><select id="order">
+          <option value="score">综合评分从高到低</option>
+          <option value="newest">上映时间从新到旧</option>
+          <option value="oldest">上映时间从旧到新</option>
+        </select></div>
+        <div class="date-range" role="group" aria-label="上映日期范围">
+          <div><label for="start-date">起始日期</label><input id="start-date" type="date"></div>
+          <div><label for="end-date">结束日期</label><input id="end-date" type="date"></div>
+        </div>
+      </div>
+    </section>
+    <div class="section-heading">
+      <h2>电影排行</h2>
+      <p id="count" aria-live="polite">正在加载榜单</p>
+    </div>
+    <div class="table-wrap" id="table-wrap" hidden>
+      <table>
+        <thead><tr><th scope="col" class="rank">名次</th><th scope="col">电影 / 上映</th><th scope="col">豆瓣</th><th scope="col">IMDb</th><th scope="col">综合评分</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="message" class="message" role="status" hidden></p>
+    <div id="pagination" class="pagination" hidden>
+      <button id="prev" type="button">上一页</button><span id="page"></span><button id="next" type="button">下一页</button>
+    </div>
+  </main>
+  <footer class="frame">
+    <p>候选来自豆瓣电影 Top <span id="candidate-limit">250</span>。按 IMDb ID 配对，只有两站评分齐全的电影进入榜单。</p>
+    <p id="candidate-coverage" hidden></p>
+    <p><a href="https://movie.douban.com/top250">豆瓣电影</a><span> · </span><a href="https://www.omdbapi.com/">OMDb 提供 IMDb 评分</a>（<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>）<span> · </span><a href="https://www.wikidata.org/wiki/Property:P4529">Wikidata 条目映射</a></p>
+  </footer>
+</body>
+</html>
