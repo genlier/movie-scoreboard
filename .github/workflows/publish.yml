@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '17 2 * * 1'
   workflow_dispatch:
+    inputs:
+      refresh_data:
+        description: '重新抓取评分数据（取消勾选则仅更新页面布局，保留现有榜单数据）'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -20,7 +25,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -37,15 +42,26 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
           snapshot=$(mktemp)
-          if [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE_SHA" ]] \
-            && git diff --quiet "$BEFORE_SHA" "$GITHUB_SHA" -- update.py site/data.json requirements.txt \
-            && curl -q --noproxy '*' -fsS --max-time 15 "https://genlier.github.io/movie-scoreboard/data.json?rev=$GITHUB_SHA" -o "$snapshot" \
+          has_live_snapshot=false
+          if curl -q --noproxy '*' -fsS --max-time 15 "https://genlier.github.io/movie-scoreboard/data.json?rev=$GITHUB_SHA" -o "$snapshot" \
             && python -c 'import json, sys; d=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(not bool(d.get("generated_at") and d.get("entries")))' "$snapshot"; then
+            has_live_snapshot=true
+          fi
+
+          if [[ "$has_live_snapshot" == true ]] && (
+            ( [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE_SHA" ]] \
+              && git diff --quiet "$BEFORE_SHA" "$GITHUB_SHA" -- update.py site/data.json requirements.txt ) \
+            || [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${{ inputs.refresh_data }}" == "false" ]]
+          ); then
             cp "$snapshot" site/data.json
             echo 'Score collector unchanged; retaining the last complete snapshot.'
           elif [[ -n "$OMDB_API_KEY" ]]; then
             python -m pip install --requirement requirements.txt
-            python update.py
+            if [[ "$has_live_snapshot" == true ]]; then
+              PREVIOUS_SNAPSHOT="$snapshot" python update.py
+            else
+              python update.py
+            fi
           elif [[ "$GITHUB_RUN_NUMBER" == 1 && "$GITHUB_EVENT_NAME" == push ]]; then
             echo '::notice::Publishing the waiting page before OMDB_API_KEY is configured.'
           else

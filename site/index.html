@@ -58,6 +58,19 @@
           <div><label for="start-date">起始日期</label><input id="start-date" type="date"></div>
           <div><label for="end-date">结束日期</label><input id="end-date" type="date"></div>
         </div>
+        <div class="min-votes-field">
+          <div class="control-heading">
+            <label for="min-votes">最少评分人数（两站均需达到）</label>
+            <div class="vote-presets" role="group" aria-label="常用人数门槛">
+              <button type="button" data-min-votes="0">不限</button>
+              <button type="button" data-min-votes="1000">1,000</button>
+              <button type="button" data-min-votes="10000">1万</button>
+              <button type="button" data-min-votes="100000">10万</button>
+              <button type="button" data-min-votes="500000">50万</button>
+            </div>
+          </div>
+          <input id="min-votes" type="number" min="0" step="100" inputmode="numeric" placeholder="输入最低单站评分人数（0 为不限）">
+        </div>
       </div>
     </section>
     <div class="section-heading">
@@ -72,13 +85,25 @@
     </div>
     <p id="message" class="message" role="status" hidden></p>
     <div id="pagination" class="pagination" hidden>
-      <button id="prev" type="button">上一页</button><span id="page"></span><button id="next" type="button">下一页</button>
+      <div class="page-nav">
+        <button id="first" type="button">首页</button>
+        <button id="prev" type="button">上一页</button>
+        <span id="page"></span>
+        <button id="next" type="button">下一页</button>
+        <button id="last" type="button">末页</button>
+      </div>
+      <form id="jump-form" class="page-jump">
+        <label for="jump-page">跳转至第</label>
+        <input id="jump-page" type="number" min="1" step="1" inputmode="numeric" aria-label="目标页码">
+        <span>页</span>
+        <button type="submit">跳转</button>
+      </form>
     </div>
   </main>
   <footer class="frame">
-    <p>候选来自豆瓣电影 Top <span id="candidate-limit">250</span>。按 IMDb ID 配对，只有两站评分齐全的电影进入榜单。</p>
+    <p>候选来自豆瓣电影 Top 250、正在热映、一周口碑、实时热门、最新电影与近期热门（本轮抓取 <span id="candidate-limit">Top 250 + 最新</span> 部，并持续保留历史已收录影片）。按 IMDb ID 与原片名年份配对，仅收录两站评分齐全的电影。</p>
     <p id="candidate-coverage" hidden></p>
-    <p><a href="https://movie.douban.com/top250">豆瓣电影</a><span> · </span><a href="https://www.omdbapi.com/">OMDb 提供 IMDb 评分</a>（<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>）<span> · </span><a href="https://www.wikidata.org/wiki/Property:P4529">Wikidata 条目映射</a></p>
+    <p><a href="https://movie.douban.com/explore">豆瓣电影</a><span> · </span><a href="https://www.omdbapi.com/">OMDb 提供 IMDb 评分</a>（<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>）<span> · </span><a href="https://www.wikidata.org/wiki/Property:P4529">Wikidata 条目映射</a></p>
   </footer>
 </body>
 </html>
