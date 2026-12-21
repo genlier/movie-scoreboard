@@ -1,6 +1,10 @@
 const PAGE_SIZE = 40;
 const countFormat = new Intl.NumberFormat('zh-CN');
 
+export function totalVotes(entry) {
+  return entry.douban_votes + entry.imdb_votes;
+}
+
 export function weightedScore(entry, weight, mode = 'custom') {
   if (mode === 'votes') {
     const {douban_score: douban, imdb_score: imdb, douban_votes: doubanVotes, imdb_votes: imdbVotes} = entry;
@@ -31,13 +35,23 @@ function matchesDateRange(date, startDate, endDate) {
 }
 
 export function selectEntries(entries, {query, year, order, weight, mode, startDate, endDate, minVotes = 0}) {
-  const byScore = (a, b) => b.score - a.score || a.entry.douban_id - b.entry.douban_id;
+  const byScore = (a, b) => {
+    if (Math.abs(b.score - a.score) > 1e-9) return b.score - a.score;
+    if (Math.abs(b.voteScore - a.voteScore) > 1e-9) return b.voteScore - a.voteScore;
+    if (b.totalVotes !== a.totalVotes) return b.totalVotes - a.totalVotes;
+    return a.entry.douban_id - b.entry.douban_id;
+  };
   const threshold = Math.max(0, Number(minVotes) || 0);
   const terms = normalize(query).split(' ').filter(Boolean);
   const eligible = threshold > 0
     ? entries.filter(entry => entry.douban_votes >= threshold && entry.imdb_votes >= threshold)
     : entries;
-  const ranked = eligible.map(entry => ({entry, score: weightedScore(entry, weight, mode)})).sort(byScore);
+  const ranked = eligible.map(entry => ({
+    entry,
+    score: weightedScore(entry, weight, mode),
+    voteScore: weightedScore(entry, weight, 'votes'),
+    totalVotes: totalVotes(entry),
+  })).sort(byScore);
   ranked.forEach((item, index) => { item.rank = index + 1; });
   const matching = ranked.filter(({entry}) => {
     if (year && !entry.date.startsWith(year)) return false;
@@ -45,7 +59,12 @@ export function selectEntries(entries, {query, year, order, weight, mode, startD
     const titles = normalize([entry.title, ...entry.aliases].join(' '));
     return terms.every(term => titles.includes(term));
   });
-  if (order === 'oldest' || order === 'newest') {
+  if (order === 'votes-desc' || order === 'votes-asc') {
+    matching.sort((a, b) => {
+      const diff = a.totalVotes - b.totalVotes;
+      return (order === 'votes-desc' ? -diff : diff) || byScore(a, b);
+    });
+  } else if (order === 'oldest' || order === 'newest') {
     matching.sort((a, b) => {
       if (!a.entry.date || !b.entry.date) return Number(!a.entry.date) - Number(!b.entry.date) || byScore(a, b);
       const byDate = a.entry.date.localeCompare(b.entry.date);
